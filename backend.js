@@ -90,9 +90,7 @@
         <label class="f">Contraseña<input class="inp" type="password" id="nbpass" autocomplete="${crear ? 'new-password' : 'current-password'}" minlength="8" required></label>
         <button class="btn p sso" type="submit" ${NB.ocupado ? 'disabled' : ''}>${NB.ocupado ? 'Un momento…' : crear ? 'Crear cuenta' : 'Entrar'}</button>${err}
       </form>
-      <div class="row" style="align-items:center;gap:8px;margin:14px 0 10px"><hr style="flex:1;border:0;border-top:1px solid var(--borde)"><span class="small muted">o</span><hr style="flex:1;border:0;border-top:1px solid var(--borde)"></div>
-      <button class="btn sso" style="width:100%" data-nb="google"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" stroke="none"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853" stroke="none"/><path d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z" fill="#FBBC05" stroke="none"/><path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z" fill="#EA4335" stroke="none"/></svg>Entrar con Google</button>
-      <button class="btn q sso" style="width:100%;margin-top:8px" data-nb="demo">${ic('eye')}Ver la demostración con datos ficticios</button>
+      <button class="btn q sso" style="width:100%;margin-top:14px" data-nb="demo">${ic('eye')}Ver la demostración con datos ficticios</button>
       <div class="row" style="justify-content:center;margin-top:12px"><button class="btn q sm" data-nb="modo">${crear ? '¿Ya tienes cuenta? Entra' : '¿Primera vez? Crea tu cuenta'}</button>
       <button class="btn q sm" data-act="tema">${ic(document.documentElement.dataset.tema === 'claro' ? 'moon' : 'sun')}Tema</button></div>${pie}</div></div>`;
   };
@@ -105,10 +103,6 @@
     ev.preventDefault();
     if (b.dataset.nb === 'modo') { NB.modo = NB.modo === 'entrar' ? 'crear-cuenta' : 'entrar'; NB.msg = ''; render(); }
     if (b.dataset.nb === 'salir') NB.salir();
-    if (b.dataset.nb === 'google') {
-      NB.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } })
-        .then(r => { if (r.error) { NB.msg = /provider is not enabled|Unsupported provider/i.test(r.error.message) ? 'El acceso con Google todavía no está activado en esta notaría.' : traducir(r.error); render(); } });
-    }
     if (b.dataset.nb === 'demo') NB.verDemo();
   });
 
