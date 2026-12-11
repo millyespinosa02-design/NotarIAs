@@ -313,3 +313,29 @@ grant select, insert, delete on public.invitaciones to authenticated;
 grant select, insert on public.bitacora to authenticated;
 grant select on public.historial to authenticated;
 revoke all on public.notarias, public.miembros, public.invitaciones, public.clientes, public.escrituras, public.avisos, public.registros, public.bitacora, public.historial from anon;
+
+-- =====================================================================
+-- Archivos (documentos de expedientes y acuses del SAT)
+-- Bucket privado "documentos". Ruta: <notaria_id>/clientes/<id>/archivo
+-- o <notaria_id>/avisos/<id>/archivo. Solo los miembros de esa notaría
+-- pueden ver sus archivos; nadie puede reemplazarlos ni borrarlos.
+-- =====================================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('documentos', 'documentos', false, 20971520, array['application/pdf','image/jpeg','image/png'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+create or replace function public.notaria_de_ruta(p text) returns uuid
+language plpgsql immutable as $$
+begin
+  return split_part(p, '/', 1)::uuid;
+exception when others then
+  return null;
+end $$;
+
+drop policy if exists notarias_docs_ver on storage.objects;
+drop policy if exists notarias_docs_subir on storage.objects;
+create policy notarias_docs_ver on storage.objects for select to authenticated
+  using (bucket_id = 'documentos' and public.es_miembro(public.notaria_de_ruta(name)));
+create policy notarias_docs_subir on storage.objects for insert to authenticated
+  with check (bucket_id = 'documentos'
+              and public.mi_rol(public.notaria_de_ruta(name)) in ('titular','cumplimiento','abogado','capturista'));

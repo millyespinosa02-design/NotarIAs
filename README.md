@@ -12,7 +12,7 @@ Plataforma de PLD para notarías (actividad vulnerable, art. 17, fr. XII, inciso
 ## Dos modos
 
 - **Modo demostración**: si abres `index.html` directo, o si no hay Supabase conectado, funciona como antes con datos ficticios de la Notaría 27 de Zapopan, sin guardar nada.
-- **Modo con base de datos**: en Vercel, con Supabase conectado, cada persona crea su cuenta (correo y contraseña), da de alta su notaría o entra por invitación, y todo lo que captura se guarda.
+- **Modo con base de datos**: en Vercel, con Supabase conectado, cada persona crea su cuenta (correo y contraseña, o Google), da de alta su notaría en ceros o entra por invitación, y todo lo que captura se guarda. Desde la pantalla de entrada se puede abrir la demostración con datos ficticios.
 
 ## Seguridad (supabase/schema.sql)
 
@@ -25,13 +25,16 @@ Plataforma de PLD para notarías (actividad vulnerable, art. 17, fr. XII, inciso
 
 1. En Vercel: proyecto → Storage → Create Database → Supabase (plan Free) → conectar al proyecto. Vercel crea las variables `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`.
 2. En Supabase: SQL Editor → pegar `supabase/schema.sql` → Run.
-3. En Supabase: Authentication → Sign In / Providers → Email → apagar "Confirm email" (para pruebas).
-4. Volver a desplegar en Vercel.
+3. Correo de confirmación: Authentication → Emails → SMTP Settings con un correo propio (el servidor de Supabase solo envía a miembros del equipo, 2 por hora), y "Confirm email" encendido.
+4. Google: crear un cliente OAuth en Google Cloud y pegarlo en Authentication → Sign In / Providers → Google.
+5. Authentication → URL Configuration: Site URL = dirección de Vercel; Redirect URLs = la misma y las de vista previa.
+6. `supabase/reiniciar.sql` borra todos los datos de prueba (no se puede deshacer).
 
 ## Límites de esta versión
 
-- Una notaría por cuenta. Inicio con correo y contraseña (Google y Microsoft quedan para después).
+- Una notaría por cuenta. Microsoft queda para después.
 - El motor PLD corre en el navegador; las reglas de seguridad de la base sí se aplican en el servidor.
-- Los archivos (acuses, documentos de clientes) todavía no se suben a almacenamiento: solo se registra su nombre y huella.
+- Los documentos de clientes y los acuses se guardan en un bucket privado (`documentos`), separado por notaría, con huella SHA-256.
+- El aviso de privacidad incluido es una plantilla de ejemplo: debe revisarlo un abogado.
 - La liga pública de seguimiento para el cliente sigue en modo demostración.
 - Los umbrales y fechas son supuestos que deben confirmarse en el DOF, el SAT y la UIF. No sustituye al oficial de cumplimiento ni la asesoría legal.

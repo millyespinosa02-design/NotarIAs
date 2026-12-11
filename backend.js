@@ -13,8 +13,6 @@
   const $ = s => document.querySelector(s);
   const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 
-  // Copia de los datos ficticios para sembrar una notaría de ejemplo.
-  const SEMILLA = JSON.parse(JSON.stringify({ CL, E, AV, COINC, ASU, CAP }));
 
   const NB = (window.NB = {
     on: false, sb: null, user: null, nid: null, rol: null,
@@ -50,11 +48,19 @@
     NB.sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true } });
     NB.on = true;
     S.auth = false;
-    location.hash = '';
+    // Si venimos de Google o del correo de confirmación, Supabase lee la
+    // sesión de la dirección antes de que la app la limpie.
+    const h = location.hash;
+    const errUrl = /error_description=([^&]+)/.exec(h);
     render();
     const { data } = await NB.sb.auth.getSession();
+    if (/access_token|error=|type=signup/.test(location.hash)) history.replaceState(null, '', location.pathname);
     if (data.session) await despuesDeEntrar(data.session.user);
-    else { NB.pantalla = 'login'; render(); }
+    else {
+      NB.pantalla = 'login';
+      if (errUrl) NB.msg = decodeURIComponent(errUrl[1].replace(/\+/g, ' ')).includes('expired') ? 'La liga del correo ya venció. Entra o pide otra.' : 'No se pudo completar el inicio de sesión. Intenta de nuevo.';
+      render();
+    }
   }
   function cargarScript(src) {
     return new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
@@ -73,7 +79,7 @@
         <label class="f">Entidad federativa<input class="inp" id="nbent" required value="Jalisco"></label></div>
         <label class="f">Municipio<input class="inp" id="nbmun" required value="Zapopan"></label>
         <label class="f">Nombre del notario titular<input class="inp" id="nbtit" required></label>
-        <label class="chk"><input type="checkbox" id="nbsem" checked> Cargar los datos ficticios de ejemplo (25 clientes, 40 escrituras, 12 avisos) para probar</label>
+        <p class="small muted">Tu notaría empieza en ceros: tú capturas tus clientes, escrituras y documentos.</p>
         <button class="btn p sso" type="submit" ${NB.ocupado ? 'disabled' : ''}>${NB.ocupado ? 'Creando…' : 'Crear notaría'}</button>${err}
       </form><div class="row" style="justify-content:center;margin-top:8px"><button class="btn q sm" data-nb="salir">${ic('out')}Usar otra cuenta</button></div>${pie}</div></div>`;
     const crear = NB.modo === 'crear-cuenta';
@@ -84,11 +90,14 @@
         <label class="f">Contraseña<input class="inp" type="password" id="nbpass" autocomplete="${crear ? 'new-password' : 'current-password'}" minlength="8" required></label>
         <button class="btn p sso" type="submit" ${NB.ocupado ? 'disabled' : ''}>${NB.ocupado ? 'Un momento…' : crear ? 'Crear cuenta' : 'Entrar'}</button>${err}
       </form>
+      <div class="row" style="align-items:center;gap:8px;margin:14px 0 10px"><hr style="flex:1;border:0;border-top:1px solid var(--borde)"><span class="small muted">o</span><hr style="flex:1;border:0;border-top:1px solid var(--borde)"></div>
+      <button class="btn sso" style="width:100%" data-nb="google"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" stroke="none"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853" stroke="none"/><path d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z" fill="#FBBC05" stroke="none"/><path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z" fill="#EA4335" stroke="none"/></svg>Entrar con Google</button>
+      <button class="btn q sso" style="width:100%;margin-top:8px" data-nb="demo">${ic('eye')}Ver la demostración con datos ficticios</button>
       <div class="row" style="justify-content:center;margin-top:12px"><button class="btn q sm" data-nb="modo">${crear ? '¿Ya tienes cuenta? Entra' : '¿Primera vez? Crea tu cuenta'}</button>
       <button class="btn q sm" data-act="tema">${ic(document.documentElement.dataset.tema === 'claro' ? 'moon' : 'sun')}Tema</button></div>${pie}</div></div>`;
   };
 
-  NB.menuUser = () => `<div class="demo" style="margin-bottom:8px">${ic('lock')} ${esc(NB.user ? NB.user.email : '')}<br>${esc(ROLES[NB.rol] || '')} · Notaría ${esc(NOT.n27.num)}</div>${NB.rol === 'titular' ? `<a class="mi" href="#configuracion-usuarios">${ic('users')}Invitar a mi equipo</a>` : ''}`;
+  NB.menuUser = () => `<div class="demo" style="margin-bottom:8px">${ic('lock')} ${esc(NB.user ? NB.user.email : '')}<br>${esc(ROLES[NB.rol] || '')} · Notaría ${esc(NOT.n27.num)}</div>${NB.rol === 'titular' ? `<a class="mi" href="#configuracion-usuarios">${ic('users')}Invitar a mi equipo</a>` : ''}<button class="mi" data-act="ver-priv">${ic('shield')}Aviso de privacidad</button>`;
 
   document.addEventListener('click', ev => {
     const b = ev.target.closest('[data-nb]');
@@ -96,6 +105,11 @@
     ev.preventDefault();
     if (b.dataset.nb === 'modo') { NB.modo = NB.modo === 'entrar' ? 'crear-cuenta' : 'entrar'; NB.msg = ''; render(); }
     if (b.dataset.nb === 'salir') NB.salir();
+    if (b.dataset.nb === 'google') {
+      NB.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } })
+        .then(r => { if (r.error) { NB.msg = /provider is not enabled|Unsupported provider/i.test(r.error.message) ? 'El acceso con Google todavía no está activado en esta notaría.' : traducir(r.error); render(); } });
+    }
+    if (b.dataset.nb === 'demo') NB.verDemo();
   });
 
   document.addEventListener('submit', async ev => {
@@ -105,21 +119,20 @@
     if (NB.ocupado) return;
     // leer el formulario antes de volver a dibujar la pantalla
     const v = id => { const el = $('#' + id); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : ''; };
-    const F = { mail: v('nbmail'), pass: $('#nbpass') ? $('#nbpass').value : '', nom: v('nbnom'), num: v('nbnum'), ent: v('nbent'), mun: v('nbmun'), tit: v('nbtit'), sem: v('nbsem') };
+    const F = { mail: v('nbmail'), pass: $('#nbpass') ? $('#nbpass').value : '', nom: v('nbnom'), num: v('nbnum'), ent: v('nbent'), mun: v('nbmun'), tit: v('nbtit') };
     NB.msg = ''; NB.ocupado = true; render();
     try {
       if (f === 'nb-login') {
         const email = F.mail, password = F.pass;
-        const r = NB.modo === 'crear-cuenta' ? await NB.sb.auth.signUp({ email, password }) : await NB.sb.auth.signInWithPassword({ email, password });
+        const r = NB.modo === 'crear-cuenta' ? await NB.sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }) : await NB.sb.auth.signInWithPassword({ email, password });
         if (r.error) throw r.error;
-        if (!r.data.session) { NB.ocupado = false; NB.modo = 'entrar'; NB.msg = 'Te enviamos un correo para confirmar tu cuenta. Confírmala y vuelve a entrar.'; render(); return; }
+        if (!r.data.session) { NB.ocupado = false; NB.modo = 'entrar'; NB.msg = `Te enviamos un correo a ${email} para confirmar tu cuenta. Abre la liga del correo y entrarás directo.`; render(); return; }
         NB.ocupado = false;
         await despuesDeEntrar(r.data.session.user);
       } else {
         const r = await NB.sb.rpc('crear_notaria', { p_numero: parseInt(F.num, 10), p_entidad: F.ent, p_municipio: F.mun, p_titular: F.tit, p_nombre: F.nom });
         if (r.error) throw r.error;
         NB.nid = r.data;
-        if (F.sem) await sembrarEjemplo();
         NB.ocupado = false;
         await despuesDeEntrar(NB.user);
       }
@@ -135,6 +148,8 @@
     if (/Password should be/i.test(m)) return 'La contraseña debe tener al menos 8 caracteres.';
     if (/Email not confirmed/i.test(m)) return 'Falta confirmar tu correo. Revisa tu bandeja de entrada.';
     if (/row-level security|permission denied/i.test(m)) return 'Tu rol no tiene permiso para guardar este cambio.';
+    if (/rate limit|too many/i.test(m)) return 'Se enviaron demasiados correos. Espera unos minutos e intenta de nuevo.';
+    if (/not authorized/i.test(m)) return 'El servidor de correo todavía no puede enviar a esa dirección (falta configurar el correo de la notaría).';
     return m;
   }
 
@@ -198,19 +213,6 @@
   }
   const fechaLocal = t => { const d = new Date(t); return `${iso(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-  async function sembrarEjemplo() {
-    const tmp = { CL: SEMILLA.CL, E: SEMILLA.E, AV: SEMILLA.AV, COINC: SEMILLA.COINC, ASU: SEMILLA.ASU, CAP: SEMILLA.CAP };
-    const arrs = [tmp.CL, tmp.E, tmp.AV, tmp.COINC, tmp.ASU, tmp.CAP];
-    for (let i = 0; i < COLS.length; i++) {
-      const c = COLS[i];
-      const filas = arrs[i].map(x => Object.assign({ notaria_id: NB.nid, datos: x }, c.fila(x)));
-      if (!filas.length) continue;
-      const { error } = await NB.sb.from(c.tabla).insert(filas);
-      if (error) throw error;
-    }
-    await NB.sb.from('bitacora').insert({ notaria_id: NB.nid, accion: 'Importar', modulo: 'Configuración', registro: 'Datos ficticios de ejemplo' });
-  }
-
   // ---------- guardar cambios ----------
   // Después de cada acción la app vuelve a dibujar la pantalla; aquí se
   // comparan los registros con la última versión guardada y se envían
@@ -267,7 +269,36 @@
     render();
   };
 
+  // ---------- archivos (bucket privado "documentos") ----------
+  NB.subir = async (file, carpeta) => {
+    if (!NB.nid) throw new Error('Sin notaría');
+    if (file.size > 20 * 1024 * 1024) throw new Error('El archivo pesa más de 20 MB.');
+    const buf = await file.arrayBuffer();
+    const dig = await crypto.subtle.digest('SHA-256', buf);
+    const hex = [...new Uint8Array(dig)].map(b => b.toString(16).padStart(2, '0')).join('');
+    const limpio = file.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.\-]+/g, '_').slice(-80);
+    const path = `${NB.nid}/${carpeta}/${Date.now()}_${limpio}`;
+    const { error } = await NB.sb.storage.from('documentos').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+    if (error) throw new Error(traducir(error));
+    return { path, huella: hex.slice(0, 8) + '…' + hex.slice(-4), sha256: hex };
+  };
+  NB.url = async path => {
+    const { data, error } = await NB.sb.storage.from('documentos').createSignedUrl(path, 120);
+    if (error) throw new Error(traducir(error));
+    return data.signedUrl;
+  };
+
+  // ---------- demostración (sin base de datos) ----------
+  NB.verDemo = () => {
+    NB.on = false; NB.demo = true;
+    S.auth = true; S.mfa = true; S.notaria = 'n27'; S.role = 'cumplimiento'; S.privacidad = false;
+    location.hash = 'tablero';
+    render();
+    toast('Estás en la demostración: datos ficticios y nada se guarda. Para salir, usa Cerrar sesión.', 'rev');
+  };
+
   NB.salir = async () => {
+    if (NB.demo) { location.hash = ''; location.reload(); return; }
     try { if (NB.nid && S.auth) { T.log('Cerrar sesión', 'Acceso', NB.user.email); clearTimeout(NB.timer); await guardar(); } await NB.sb.auth.signOut(); } catch (e) { /* nada */ }
     location.hash = '';
     location.reload();
